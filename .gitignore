@@ -1,0 +1,5 @@
+# Resolved Helm dependencies are reproducible from Chart.yaml; CI fetches them.
+charts/*/charts/
+charts/*/Chart.lock
+*.tgz
+.DS_Store
