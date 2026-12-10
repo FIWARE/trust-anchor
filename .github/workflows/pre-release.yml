@@ -1,0 +1,99 @@
+name: Pre-Release
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+
+# one run at a time per pull request: opening one with a label fires two events at once, and both
+# would publish the same pre-release
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+
+  # The version from the semver label of the pull request, X.Y.Z-PRE-<number>, read when the job
+  # runs. See https://github.com/FIWARE/github-workflows
+  generate-version:
+    uses: FIWARE/github-workflows/.github/workflows/semver-version.yml@v1
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      tag-prefix: ""
+
+  # toc, git-release and oci-release push commits, tags or charts. A pull request from a fork gets a
+  # read-only token and no secrets, so they only run for branches of this repository.
+  toc:
+    needs: ["generate-version"]
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - uses: actions/checkout@v5
+
+      - name: Generate Table of contents
+        uses: technote-space/toc-generator@v4
+        with:
+          TARGET_PATHS: "./README.md"
+          COMMIT_MESSAGE: "Update ToC"
+
+  git-release:
+    needs: ["generate-version"]
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    uses: FIWARE/github-workflows/.github/workflows/github-release.yml@v1
+    permissions:
+      contents: write
+    with:
+      version: ${{ needs.generate-version.outputs.version }}
+      prerelease: true
+
+  # Publishes a testable OCI snapshot of the chart, trust-anchor-<version>-<PR>, so a change can be
+  # pulled and deployed (e.g. by the umbrella's integration tests) before the final release.
+  oci-release:
+    name: Publish OCI snapshot
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Get PR number
+        id: pr_number
+        run: |
+          NR=$(echo $GITHUB_REF | awk 'BEGIN { FS = "/" } ; { print $3 }')
+          echo "nr=$NR" >> $GITHUB_OUTPUT
+
+      - name: Compute snapshot version
+        id: version
+        run: |
+          CHART_VERSION=$(grep '^version:' charts/trust-anchor/Chart.yaml | awk '{print $2}')
+          SNAPSHOT_VERSION="${CHART_VERSION}-${{ steps.pr_number.outputs.nr }}"
+          echo "snapshot-version=$SNAPSHOT_VERSION" >> $GITHUB_OUTPUT
+          sed -i "s/^version: .*/version: ${SNAPSHOT_VERSION}/" charts/trust-anchor/Chart.yaml
+
+      - name: Add Helm repositories
+        run: |
+          helm repo add fiware https://fiware.github.io/helm-charts
+          helm repo add postgres-operator https://opensource.zalando.com/postgres-operator/charts/postgres-operator
+
+      - name: Build dependencies
+        run: helm dependency update charts/trust-anchor
+
+      - name: Package chart
+        run: helm package charts/trust-anchor
+
+      - name: Login to quay.io
+        run: helm registry login quay.io -u ${{ secrets.QUAY_USERNAME }} -p ${{ secrets.QUAY_PASSWORD }}
+
+      - name: Push OCI artifact
+        run: helm push trust-anchor-${{ steps.version.outputs.snapshot-version }}.tgz oci://quay.io/fiware/helm-charts

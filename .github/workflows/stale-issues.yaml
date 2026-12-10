@@ -1,0 +1,13 @@
+name: 'Close stale issues and PRs'
+on:
+  schedule:
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  # see https://github.com/FIWARE/github-workflows
+  stale:
+    uses: FIWARE/github-workflows/.github/workflows/stale.yml@v1
+    permissions:
+      issues: write
+      pull-requests: write

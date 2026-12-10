@@ -1,0 +1,33 @@
+name: Check PR
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+    branches:
+      - main
+
+# One run per pull request: opening a pull request with a label fires two events at once.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+
+  # Lints the chart and validates what it renders, see https://github.com/FIWARE/github-workflows
+  chart-lint:
+    uses: FIWARE/github-workflows/.github/workflows/chart-lint.yml@v1
+
+  # Requires a semver label and bumps the version of the charts the pull request changes, see
+  # https://github.com/FIWARE/github-workflows
+  chart-version:
+    needs:
+      - chart-lint
+    uses: FIWARE/github-workflows/.github/workflows/chart-pr.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
