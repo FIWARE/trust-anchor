@@ -1,7 +1,7 @@
 apiVersion: v2
 name: trust-anchor
 description: Umbrella Chart to provide a minimal trust anchor for a FIWARE Dataspace
-version: 2.0.1
+version: 2.0.2
 dependencies:
   - name: trusted-issuers-list
     condition: trusted-issuers-list.enabled
@@ -9,7 +9,7 @@ dependencies:
     repository: https://fiware.github.io/helm-charts
   - name: postgres-operator
     condition: postgres-operator.enabled
-    version: 1.15.1
+    version: 2.0.3
     repository: https://opensource.zalando.com/postgres-operator/charts/postgres-operator
   # The consent-facade is no longer templated in this chart: it is published as its own
   # FIWARE chart. Enabled by the authority (which runs it), disabled elsewhere.
