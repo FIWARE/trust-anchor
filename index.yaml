@@ -1,3 +1,30 @@
 apiVersion: v1
-entries: {}
-generated: "2026-12-16T11:17:07.000000000Z"
+entries:
+  trust-anchor:
+  - apiVersion: v2
+    created: "2026-12-16T11:17:42.054578449Z"
+    dependencies:
+    - condition: trusted-issuers-list.enabled
+      name: trusted-issuers-list
+      repository: https://fiware.github.io/helm-charts
+      version: 0.20.2
+    - condition: postgres-operator.enabled
+      name: postgres-operator
+      repository: https://opensource.zalando.com/postgres-operator/charts/postgres-operator
+      version: 1.15.1
+    - condition: consent-facade.enabled
+      name: consent-facade
+      repository: oci://quay.io/fiware/helm-charts
+      version: 0.2.5
+    - alias: consent-manager
+      condition: consent-manager.enabled
+      name: dsc-consent-manager
+      repository: oci://quay.io/fiware/helm-charts
+      version: 0.1.2
+    description: Umbrella Chart to provide a minimal trust anchor for a FIWARE Dataspace
+    digest: fe8341cb5501a196b98f10622c19fdb7a44afe4302626cdf49890b0c31dd533c
+    name: trust-anchor
+    urls:
+    - https://github.com/FIWARE/trust-anchor/releases/download/trust-anchor-2.0.1/trust-anchor-2.0.1.tgz
+    version: 2.0.1
+generated: "2026-12-16T11:17:42.054586443Z"
